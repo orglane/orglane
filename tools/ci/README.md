@@ -87,3 +87,40 @@ The `risk` command rejects files in reserved PR-review directories
 commit, including on documentation-only PRs. `make lint-pr-assets` checks the
 local git index, so force-added captures cannot bypass the ignore rules.
 See [UI review evidence](../../CONTRIBUTING.md#ui-review-evidence).
+
+## GitHub background automation
+
+Repository workflows have no scheduled triggers. Dependabot version updates
+are disabled by removing `.github/dependabot.yml`, the
+[documented way to disable them entirely](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates#disabling-dependabot-version-updates).
+Dependency and action updates are maintained through intentional pull requests;
+keep action commit pins and image digests current. Dependabot alerts and security
+updates are separate repository settings and remain unchanged.
+
+### CodeQL setup transition
+
+`.github/workflows/codeql.yml` uses advanced setup on pushes to `main`, pull
+requests targeting `main`, and manual dispatches, with no schedule. It preserves
+the default setup's Actions, Go, JavaScript/TypeScript and Python coverage,
+default queries and remote threat model. Go uses `autobuild`; the other languages
+use `none`. The `/language:` categories match the previous analyses.
+
+GitHub's [default-setup API](https://docs.github.com/en/rest/code-scanning/code-scanning#update-a-code-scanning-default-setup-configuration)
+has no schedule parameter. A maintainer must coordinate this workflow's merge
+with the [switch from default to advanced setup](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning):
+
+1. Review the workflow and prepare its merge before changing settings. In
+   Settings → Advanced Security → CodeQL analysis, select **Switch to advanced**
+   and confirm **Disable CodeQL** to stop default setup. Use this reviewed
+   workflow rather than committing GitHub's generated scheduled template.
+2. Merge the workflow immediately, so the push to `main` starts all four analyses.
+   If it was merged before the settings switch, rerun the workflow manually on
+   `main`: [default setup rejects advanced CodeQL uploads](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/troubleshoot-sarif-uploads/default-setup-enabled).
+3. Confirm all four language jobs upload successfully and that code scanning's
+   tool status shows the advanced workflow. Verify the next pull request gets
+   all four analyses and no default-setup weekly scan remains. Do not consider
+   the transition complete until both push and PR coverage are verified.
+
+These settings are not changed by the workflow or by opening its pull request.
+Dependency graph updates and alert-triggered Dependabot security updates may
+still run; they are separate from scheduled version updates.
